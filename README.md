@@ -1,0 +1,17 @@
+# Duel Shipping Forms
+
+An Android 8.0+ editor for the Duel to Taiwan commercial invoice and packing list. Download the APK from Releases and open it on your phone. Choose the original XLSX from the Android file picker. The app keeps a private local copy for subsequent exports.
+
+Edit the six-line notify-party block and the positive whole quantity. Each unit contributes $52 to the amount, 26 kg to net weight and 28 kg to gross weight. Export Excel file opens the Android save picker. Workbook contents stay on the device.
+
+## Releases
+
+Increase `version.txt` on `main` (for example, 1.0.0 to 1.0.1), commit the changes, then run `./publish.ps1` on the signing computer with Git and GitHub CLI installed and authenticated. The script signs the APK locally, pushes the source, and publishes the APK as a stable GitHub Release tagged with the version. The app checks the latest stable release on launch and from **Check for updates**. Accept the prompt to download the APK, then open it and confirm the Android update.
+
+## Local build
+
+Install JDK 17, Python 3.9+ and Android SDK platform 36 with build-tools 36.0.0. Set `JAVA_HOME`, `ANDROID_HOME`, `SIGNING_KEYSTORE` and `SIGNING_PASSWORD`. Use the original PKCS12 keystore with alias `shipping` for every update. Run `python build.py` and find the signed APK under `build/`. On the original Windows setup the release script can also load the keystore and Windows-protected password from the sibling `signing` directory. Keep a secure backup of the signing key and password for future releases.
+
+## Templates
+
+`TaiwanForm.java` contains the Taiwan workbook identification, cell mapping and export rules. The activity handles Android file selection and update prompts. Register a separate form and editor when adding a different layout. The repository and APK contain no sample workbook.

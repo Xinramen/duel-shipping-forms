@@ -1,0 +1,217 @@
+package com.duel.forms;
+
+import android.app.*;
+import android.os.Bundle;
+import android.content.*;
+import android.net.Uri;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.text.*;
+import android.view.*;
+import android.widget.*;
+import android.util.AtomicFile;
+import java.io.*;
+import java.net.*;
+import java.text.NumberFormat;
+import java.util.Locale;
+import org.json.*;
+
+public class EditorActivity extends Activity {
+    private static final int INK = 0xff162e38, TEAL = 0xff006b63, PAPER = 0xfff5f7f4;
+    private static final String XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    private static final String REPO = "Xinramen/duel-shipping-forms";
+    private static final int OPEN = 1, SAVE = 2;
+    private LinearLayout page;
+    private EditText notify, quantity;
+    private TextView summary, status;
+    private Button save;
+    private TaiwanForm form;
+    private AtomicFile original;
+    private boolean checking;
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        original = new AtomicFile(new File(getFilesDir(),"taiwan.xlsx"));
+        getWindow().setStatusBarColor(INK);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(PAPER);
+        page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(dp(22),dp(26),dp(22),dp(30));
+        scroll.addView(page);
+        setContentView(scroll);
+        label("SHIPPING FORMS",13,TEAL,true);
+        label(TaiwanForm.TITLE,32,INK,true);
+        label("Commercial invoice & packing list",16,INK,false);
+        gap(18);
+        button("Choose template workbook",false, v -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE).setType(XLSX),OPEN));
+        status = label("Select your original .xlsx file to get started.",14,INK,false);
+        gap(22);
+        label("3. Notify party",17,INK,true);
+        notify = field("Company, address and contact details");
+        notify.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        notify.setMinLines(4);
+        notify.setGravity(Gravity.TOP);
+        label("Use up to six lines, in the order they should print.",13,INK,false);
+        gap(16);
+        label("14. Quantity",17,INK,true);
+        quantity = field("1");
+        quantity.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        quantity.addTextChangedListener(new TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int st,int c,int a) {}
+            public void onTextChanged(CharSequence s,int st,int before,int count) { refresh(); }
+            public void afterTextChanged(Editable e) {}
+        });
+        gap(16);
+        summary = label("",16,INK,false);
+        summary.setBackground(box(0xffe2efea)); summary.setPadding(dp(16),dp(12),dp(16),dp(12));
+        gap(14);
+        save = button("Export Excel file",true,v -> beginExport());
+        gap(14);
+        button("Check for updates",false,v -> checkUpdate(true));
+        String version = version();
+        label("Version " + version,12,INK,false);
+        try (InputStream in = original.openRead()) { setForm(new TaiwanForm(in)); }
+        catch (FileNotFoundException ignored) {} catch (Exception e) { status.setText("Choose the template again."); }
+        if (state != null && form != null) {
+            notify.setText(state.getString("party",notify.getText().toString()));
+            quantity.setText(state.getString("qty",quantity.getText().toString()));
+        }
+        refresh();
+        page.setFocusableInTouchMode(true); page.requestFocus();
+        checkUpdate(false);
+    }
+    @Override public void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out); out.putString("party",notify.getText().toString());
+        out.putString("qty",quantity.getText().toString());
+    }
+    private int dp(int n) { return Math.round(getResources().getDisplayMetrics().density*n); }
+    private GradientDrawable box(int color) {
+        GradientDrawable shape=new GradientDrawable(); shape.setColor(color); shape.setCornerRadius(dp(9)); return shape;
+    }
+    private void gap(int n) { page.addView(new View(this),1,dp(n)); }
+    private TextView label(String text,int size,int color,boolean bold) {
+        TextView v=new TextView(this); v.setText(text); v.setTextSize(size); v.setTextColor(color);
+        if (bold) v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        v.setPadding(0,dp(3),0,dp(3)); page.addView(v); return v;
+    }
+    private EditText field(String hint) {
+        EditText v=new EditText(this); v.setHint(hint); v.setTextSize(16); v.setTextColor(INK);
+        v.setBackground(box(0xffffffff)); v.setPadding(dp(12),dp(10),dp(12),dp(10));
+        page.addView(v); return v;
+    }
+    private Button button(String title,boolean primary,View.OnClickListener listener) {
+        Button v=new Button(this); v.setText(title); v.setAllCaps(false);
+        v.setBackground(box(primary?TEAL:0xffe3e9e6)); v.setTextColor(primary?-1:INK);
+        v.setOnClickListener(listener); page.addView(v); return v;
+    }
+    private void setForm(TaiwanForm loaded) {
+        form=loaded;
+        String[] lines=new String[6]; for(int i=0;i<6;i++) lines[i]=form.value("B"+(16+i));
+        notify.setText(String.join("\n",lines).replaceFirst("\\n+$",""));
+        quantity.setText(form.value("E26")); status.setText("Template ready · saved on this device");
+    }
+    private int units() {
+        try { return Integer.parseInt(quantity.getText().toString()); }
+        catch(NumberFormatException e) { return 0; }
+    }
+    private void refresh() {
+        if(save==null) return;
+        int q=units(); NumberFormat n=NumberFormat.getIntegerInstance(Locale.US);
+        summary.setText("15. Unit price     $" + TaiwanForm.PRICE + "\n16. Amount        " +
+            (q>0?"$"+n.format((long)q*TaiwanForm.PRICE):"—") + "\n17. Net weight     " +
+            (q>0?n.format((long)q*TaiwanForm.NET)+" kg":"—") + "\n18. Gross weight  " +
+            (q>0?n.format((long)q*TaiwanForm.GROSS)+" kg":"—"));
+        save.setEnabled(form!=null); save.setAlpha(form==null?0.5f:1f);
+        notify.setEnabled(form!=null); quantity.setEnabled(form!=null);
+    }
+    private String[] lines() { return notify.getText().toString().split("\n",-1); }
+    private void beginExport() {
+        if(notify.getText().toString().trim().isEmpty() || lines().length>6) {
+            notify.setError("Enter the notify party using one to six lines."); notify.requestFocus(); return;
+        }
+        if(units()<1) { quantity.setError("Enter a positive whole number up to 2147483647."); quantity.requestFocus(); return; }
+        startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType(XLSX)
+            .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"Duel-Taiwan-"+units()+".xlsx"),SAVE);
+    }
+    @Override public void onActivityResult(int request,int result,Intent data) {
+        super.onActivityResult(request,result,data);
+        if(result!=RESULT_OK || data==null || data.getData()==null) return;
+        Uri uri=data.getData();
+        try {
+            if(request==OPEN) {
+                byte[] bytes;
+                try(InputStream in=getContentResolver().openInputStream(uri)) { bytes=read(in,8*1024*1024); }
+                TaiwanForm next=new TaiwanForm(new ByteArrayInputStream(bytes));
+                FileOutputStream out=original.startWrite();
+                try { out.write(bytes); original.finishWrite(out); }
+                catch(Exception e) { original.failWrite(out); throw e; }
+                setForm(next); refresh();
+            } else if(request==SAVE) {
+                String[] party={"","","","","",""}; String[] input=lines();
+                System.arraycopy(input,0,party,0,input.length);
+                ByteArrayOutputStream prepared=new ByteArrayOutputStream(); form.export(prepared,party,units());
+                try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")) {
+                    if(out==null) throw new IOException("Destination unavailable.");
+                    prepared.writeTo(out);
+                }
+                status.setText("Excel file exported."); toast("Excel file exported.");
+            }
+        } catch(Exception e) { new AlertDialog.Builder(this).setTitle("File could not be processed")
+            .setMessage(e.getMessage()).setPositiveButton("OK",null).show(); }
+    }
+    private static byte[] read(InputStream in,int limit) throws IOException {
+        if(in==null) throw new IOException("File unavailable.");
+        ByteArrayOutputStream out=new ByteArrayOutputStream(); byte[] buf=new byte[8192]; int n;
+        while((n=in.read(buf))!=-1) { if(out.size()+n>limit) throw new IOException("File exceeds size limit."); out.write(buf,0,n); }
+        return out.toByteArray();
+    }
+    private void toast(String msg) { Toast.makeText(this,msg,Toast.LENGTH_LONG).show(); }
+    private String version() {
+        try { return getPackageManager().getPackageInfo(getPackageName(),0).versionName; }
+        catch(Exception e) { throw new IllegalStateException(e); }
+    }
+    static int compareVersion(String a,String b) {
+        String[] x=a.split("\\."), y=b.split("\\.");
+        for(int i=0;i<3;i++) { int d=Integer.compare(Integer.parseInt(x[i]),Integer.parseInt(y[i])); if(d!=0) return d; }
+        return 0;
+    }
+    private void checkUpdate(boolean manual) {
+        if(checking) { if(manual) toast("Checking GitHub…"); return; }
+        checking=true;
+        new Thread(() -> {
+            String tag=null, message="You're using the latest release.";
+            HttpURLConnection con=null;
+            try {
+                con=(HttpURLConnection)new URL("https://api.github.com/repos/"+REPO+"/releases/latest").openConnection();
+                con.setConnectTimeout(8000); con.setReadTimeout(8000);
+                con.setRequestProperty("User-Agent","DuelShippingForms/"+version());
+                try(InputStream in=con.getInputStream()) {
+                    JSONObject release=new JSONObject(new String(read(in,1024*1024),"UTF-8"));
+                    String candidate=release.getString("tag_name");
+                    if(!candidate.matches("v[0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3}")) throw new IOException();
+                    if(compareVersion(candidate.substring(1),version())>0) {
+                        JSONArray assets=release.getJSONArray("assets");
+                        for(int i=0;i<assets.length();i++)
+                            if("DuelShippingForms.apk".equals(assets.getJSONObject(i).optString("name"))) tag=candidate;
+                        if(tag==null) message="A new version exists. Its APK is not available yet.";
+                    }
+                }
+            } catch(Exception e) { message="Couldn't check GitHub. Try again when connected."; }
+            finally { if(con!=null) con.disconnect(); }
+            final String found=tag, msg=message;
+            runOnUiThread(() -> {
+                checking=false; if(isFinishing()||isDestroyed()) return;
+                if(found!=null) new AlertDialog.Builder(this).setTitle("Update to "+found+"?")
+                    .setMessage("Download the new APK from GitHub and open it to update this app.")
+                    .setNegativeButton("Later",null).setPositiveButton("Download APK",(d,w) -> {
+                        try { startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/"+REPO+
+                            "/releases/download/"+found+"/DuelShippingForms.apk"))); }
+                        catch(ActivityNotFoundException e) { toast("A browser is needed to download the APK."); }
+                    }).show();
+                else if(manual) toast(msg);
+            });
+        }).start();
+    }
+}

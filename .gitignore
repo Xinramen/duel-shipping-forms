@@ -1,0 +1,6 @@
+build/
+*.jks
+*.p12
+*.apk
+*.xlsx
+__pycache__/
