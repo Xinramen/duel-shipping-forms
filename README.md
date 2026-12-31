@@ -14,4 +14,6 @@ Install JDK 17, Python 3.9+ and Android SDK platform 36 with build-tools 36.0.0.
 
 ## Templates
 
+To make a local edition that opens directly with a supplied workbook, run `python build.py --template "path/to/template.xlsx"`. Install `build/DuelShippingForms-Taiwan.apk`. On launch it saves the included template to the app's private storage so subsequent public updates can keep using it. The public release script publishes the workbook-free APK.
+
 `TaiwanForm.java` contains the Taiwan workbook identification, cell mapping and export rules. The activity handles Android file selection and update prompts. Register a separate form and editor when adding a different layout. The repository and APK contain no sample workbook.

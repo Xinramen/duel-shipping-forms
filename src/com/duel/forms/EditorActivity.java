@@ -44,7 +44,7 @@ public class EditorActivity extends Activity {
         label(TaiwanForm.TITLE,32,INK,true);
         label("Commercial invoice & packing list",16,INK,false);
         gap(18);
-        button("Choose template workbook",false, v -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+        Button choose = button("Choose template workbook",false, v -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE).setType(XLSX),OPEN));
         status = label("Select your original .xlsx file to get started.",14,INK,false);
         gap(22);
@@ -72,8 +72,16 @@ public class EditorActivity extends Activity {
         button("Check for updates",false,v -> checkUpdate(true));
         String version = version();
         label("Version " + version,12,INK,false);
-        try (InputStream in = original.openRead()) { setForm(new TaiwanForm(in)); }
-        catch (FileNotFoundException ignored) {} catch (Exception e) { status.setText("Choose the template again."); }
+        try {
+            if (java.util.Arrays.asList(getAssets().list("")).contains("taiwan.xlsx")) {
+                try (InputStream in = getAssets().open("taiwan.xlsx")) {
+                    loadAndStore(in);
+                }
+            } else {
+                try (InputStream in = original.openRead()) { setForm(new TaiwanForm(in)); }
+            }
+            choose.setVisibility(View.GONE);
+        } catch (FileNotFoundException ignored) {} catch (Exception e) { status.setText("Choose the template again."); }
         if (state != null && form != null) {
             notify.setText(state.getString("party",notify.getText().toString()));
             quantity.setText(state.getString("qty",quantity.getText().toString()));
@@ -112,6 +120,14 @@ public class EditorActivity extends Activity {
         notify.setText(String.join("\n",lines).replaceFirst("\\n+$",""));
         quantity.setText(form.value("E26")); status.setText("Template ready · saved on this device");
     }
+    private void loadAndStore(InputStream in) throws Exception {
+        byte[] bytes = read(in,8*1024*1024);
+        TaiwanForm next = new TaiwanForm(new ByteArrayInputStream(bytes));
+        FileOutputStream out = original.startWrite();
+        try { out.write(bytes); original.finishWrite(out); }
+        catch (Exception e) { original.failWrite(out); throw e; }
+        setForm(next);
+    }
     private int units() {
         try { return Integer.parseInt(quantity.getText().toString()); }
         catch(NumberFormatException e) { return 0; }
@@ -141,13 +157,8 @@ public class EditorActivity extends Activity {
         Uri uri=data.getData();
         try {
             if(request==OPEN) {
-                byte[] bytes;
-                try(InputStream in=getContentResolver().openInputStream(uri)) { bytes=read(in,8*1024*1024); }
-                TaiwanForm next=new TaiwanForm(new ByteArrayInputStream(bytes));
-                FileOutputStream out=original.startWrite();
-                try { out.write(bytes); original.finishWrite(out); }
-                catch(Exception e) { original.failWrite(out); throw e; }
-                setForm(next); refresh();
+                try(InputStream in=getContentResolver().openInputStream(uri)) { loadAndStore(in); }
+                refresh();
             } else if(request==SAVE) {
                 String[] party={"","","","","",""}; String[] input=lines();
                 System.arraycopy(input,0,party,0,input.length);

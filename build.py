@@ -1,4 +1,5 @@
 """Build a signed APK with JDK 17 and the standard Android SDK tools."""
+import argparse
 import os
 import re
 import subprocess
@@ -25,6 +26,9 @@ def binary(directory, name):
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--template", type=Path, help="Embed a workbook in a private local APK")
+    template = parser.parse_args().template
     version = (ROOT / "version.txt").read_text().strip()
     if not re.fullmatch(r"(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})", version):
         sys.exit("Use major.minor.patch, each between 0 and 999.")
@@ -34,7 +38,7 @@ def main():
         sys.exit("Version must be greater than 0.0.0")
     out = ROOT / "build"
     out.mkdir(exist_ok=True)
-    apk = out / "DuelShippingForms.apk"
+    apk = out / ("DuelShippingForms-Taiwan.apk" if template else "DuelShippingForms.apk")
     keystore = Path(os.environ["SIGNING_KEYSTORE"]).resolve(strict=True)
     with tempfile.TemporaryDirectory(dir=out) as tmp:
         t = Path(tmp)
@@ -53,6 +57,8 @@ def main():
             "--min-api", 26, "--lib", ANDROID, "--output", t, t / "classes.jar")
         with zipfile.ZipFile(t / "unsigned.apk", "a") as z:
             z.write(t / "classes.dex", "classes.dex", compress_type=zipfile.ZIP_DEFLATED)
+            if template:
+                z.write(template, "assets/taiwan.xlsx", compress_type=zipfile.ZIP_STORED)
         run(binary(TOOLS, "zipalign"), "-f", "4", t / "unsigned.apk", t / "aligned.apk")
         signer = binary(TOOLS, "apksigner")
         run(signer, "sign", "--ks", keystore, "--ks-key-alias", "shipping",
