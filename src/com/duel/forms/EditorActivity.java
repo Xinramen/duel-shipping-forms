@@ -23,11 +23,11 @@ public class EditorActivity extends Activity {
     private static final int OPEN = 1, SAVE = 2;
     private LinearLayout page;
     private EditText notify, quantity;
-    private TextView summary, status;
+    private TextView summary, status, updateStatus;
     private Button save;
     private TaiwanForm form;
     private AtomicFile original;
-    private boolean checking;
+    private boolean checking, showCheckResult;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -71,7 +71,7 @@ public class EditorActivity extends Activity {
         gap(14);
         button("Check for updates",false,v -> checkUpdate(true));
         String version = version();
-        label("Version " + version,12,INK,false);
+        updateStatus = label("Installed version " + version,14,INK,false);
         try {
             if (java.util.Arrays.asList(getAssets().list("")).contains("taiwan.xlsx")) {
                 try (InputStream in = getAssets().open("taiwan.xlsx")) {
@@ -189,20 +189,28 @@ public class EditorActivity extends Activity {
         return 0;
     }
     private void checkUpdate(boolean manual) {
-        if(checking) { if(manual) toast("Checking GitHub…"); return; }
+        if(manual) {
+            showCheckResult=true;
+            updateStatus.setText("Checking GitHub for updates…");
+        }
+        if(checking) return;
         checking=true;
         new Thread(() -> {
-            String tag=null, message="You're using the latest release.";
+            String tag=null, message;
             HttpURLConnection con=null;
             try {
                 con=(HttpURLConnection)new URL("https://api.github.com/repos/"+REPO+"/releases/latest").openConnection();
                 con.setConnectTimeout(8000); con.setReadTimeout(8000);
+                con.setUseCaches(false);
                 con.setRequestProperty("User-Agent","DuelShippingForms/"+version());
                 try(InputStream in=con.getInputStream()) {
                     JSONObject release=new JSONObject(new String(read(in,1024*1024),"UTF-8"));
                     String candidate=release.getString("tag_name");
                     if(!candidate.matches("v[0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3}")) throw new IOException();
-                    if(compareVersion(candidate.substring(1),version())>0) {
+                    int comparison=compareVersion(candidate.substring(1),version());
+                    message=comparison==0 ? "Up to date · "+candidate :
+                        "Installed v"+version()+" · Latest on GitHub "+candidate;
+                    if(comparison>0) {
                         JSONArray assets=release.getJSONArray("assets");
                         for(int i=0;i<assets.length();i++)
                             if("DuelShippingForms.apk".equals(assets.getJSONObject(i).optString("name"))) tag=candidate;
@@ -214,6 +222,8 @@ public class EditorActivity extends Activity {
             final String found=tag, msg=message;
             runOnUiThread(() -> {
                 checking=false; if(isFinishing()||isDestroyed()) return;
+                if(showCheckResult || found!=null) updateStatus.setText(msg);
+                showCheckResult=false;
                 if(found!=null) new AlertDialog.Builder(this).setTitle("Update to "+found+"?")
                     .setMessage("Download the new APK from GitHub and open it to update this app.")
                     .setNegativeButton("Later",null).setPositiveButton("Download APK",(d,w) -> {
@@ -221,7 +231,6 @@ public class EditorActivity extends Activity {
                             "/releases/download/"+found+"/DuelShippingForms.apk"))); }
                         catch(ActivityNotFoundException e) { toast("A browser is needed to download the APK."); }
                     }).show();
-                else if(manual) toast(msg);
             });
         }).start();
     }
