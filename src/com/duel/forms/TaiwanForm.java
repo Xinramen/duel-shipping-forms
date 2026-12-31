@@ -11,7 +11,7 @@ import org.w3c.dom.*;
 
 /** Cell mapping for the Duel to Taiwan commercial invoice and packing list. */
 final class TaiwanForm {
-    static final int PRICE = 52, NET = 26, GROSS = 28;
+    static final int PRICE = 52, NET = 28, GROSS = 30;
     static final String TITLE = "Duel to Taiwan";
     private static final String NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
     private final Map<String, byte[]> parts = new LinkedHashMap<>();

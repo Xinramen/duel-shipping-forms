@@ -2,7 +2,7 @@
 
 An Android 8.0+ editor for the Duel to Taiwan commercial invoice and packing list. Download the APK from Releases and open it on your phone. The editor opens with the built-in Taiwan layout. Existing installations with a saved private template keep using it.
 
-Edit the six-line notify-party block and the positive whole quantity. Each unit contributes $52 to the amount, 26 kg to net weight and 28 kg to gross weight. Export Excel file opens the Android save picker. Workbook contents stay on the device.
+Edit the six-line notify-party block and the positive whole quantity. Each unit contributes $52 to the amount, 28 kg to net weight and 30 kg to gross weight. Export Excel file opens the Android save picker. Workbook contents stay on the device.
 
 ## Releases
 
