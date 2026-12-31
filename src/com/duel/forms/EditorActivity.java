@@ -20,7 +20,7 @@ public class EditorActivity extends Activity {
     private static final int INK = 0xff162e38, TEAL = 0xff006b63, PAPER = 0xfff5f7f4;
     private static final String XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     private static final String REPO = "Xinramen/duel-shipping-forms";
-    private static final int OPEN = 1, SAVE = 2;
+    private static final int SAVE = 2;
     private LinearLayout page;
     private EditText notify, quantity;
     private TextView summary, status, updateStatus;
@@ -44,9 +44,7 @@ public class EditorActivity extends Activity {
         label(TaiwanForm.TITLE,32,INK,true);
         label("Commercial invoice & packing list",16,INK,false);
         gap(18);
-        Button choose = button("Choose template workbook",false, v -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                .addCategory(Intent.CATEGORY_OPENABLE).setType(XLSX),OPEN));
-        status = label("Select your original .xlsx file to get started.",14,INK,false);
+        status = label("",14,INK,false);
         gap(22);
         label("3. Notify party",17,INK,true);
         notify = field("Company, address and contact details");
@@ -78,10 +76,15 @@ public class EditorActivity extends Activity {
                     loadAndStore(in);
                 }
             } else {
-                try (InputStream in = original.openRead()) { setForm(new TaiwanForm(in)); }
+                try (InputStream in = original.openRead()) {
+                    setForm(new TaiwanForm(in));
+                } catch (Exception unavailable) {
+                    try (InputStream in = getAssets().open("default-taiwan.xlsx")) {
+                        setForm(new TaiwanForm(in));
+                    }
+                }
             }
-            choose.setVisibility(View.GONE);
-        } catch (FileNotFoundException ignored) {} catch (Exception e) { status.setText("Choose the template again."); }
+        } catch (Exception e) { status.setText("Unable to load the Taiwan layout."); }
         if (state != null && form != null) {
             notify.setText(state.getString("party",notify.getText().toString()));
             quantity.setText(state.getString("qty",quantity.getText().toString()));
@@ -118,7 +121,7 @@ public class EditorActivity extends Activity {
         form=loaded;
         String[] lines=new String[6]; for(int i=0;i<6;i++) lines[i]=form.value("B"+(16+i));
         notify.setText(String.join("\n",lines).replaceFirst("\\n+$",""));
-        quantity.setText(form.value("E26")); status.setText("Template ready · saved on this device");
+        quantity.setText(form.value("E26")); status.setText("Taiwan template ready");
     }
     private void loadAndStore(InputStream in) throws Exception {
         byte[] bytes = read(in,8*1024*1024);
@@ -156,10 +159,7 @@ public class EditorActivity extends Activity {
         if(result!=RESULT_OK || data==null || data.getData()==null) return;
         Uri uri=data.getData();
         try {
-            if(request==OPEN) {
-                try(InputStream in=getContentResolver().openInputStream(uri)) { loadAndStore(in); }
-                refresh();
-            } else if(request==SAVE) {
+            if(request==SAVE) {
                 String[] party={"","","","","",""}; String[] input=lines();
                 System.arraycopy(input,0,party,0,input.length);
                 ByteArrayOutputStream prepared=new ByteArrayOutputStream(); form.export(prepared,party,units());

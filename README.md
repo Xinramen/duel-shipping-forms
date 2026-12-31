@@ -1,6 +1,6 @@
 # Duel Shipping Forms
 
-An Android 8.0+ editor for the Duel to Taiwan commercial invoice and packing list. Download the APK from Releases and open it on your phone. Choose the original XLSX from the Android file picker. The app keeps a private local copy for subsequent exports.
+An Android 8.0+ editor for the Duel to Taiwan commercial invoice and packing list. Download the APK from Releases and open it on your phone. The editor opens with the built-in Taiwan layout. Existing installations with a saved private template keep using it.
 
 Edit the six-line notify-party block and the positive whole quantity. Each unit contributes $52 to the amount, 26 kg to net weight and 28 kg to gross weight. Export Excel file opens the Android save picker. Workbook contents stay on the device.
 
@@ -14,6 +14,6 @@ Install JDK 17, Python 3.9+ and Android SDK platform 36 with build-tools 36.0.0.
 
 ## Templates
 
-To make a local edition that opens directly with a supplied workbook, run `python build.py --template "path/to/template.xlsx"`. Install `build/DuelShippingForms-Taiwan.apk`. On launch it saves the included template to the app's private storage so subsequent public updates can keep using it. The public release script publishes the workbook-free APK.
+To make a local edition that opens directly with a supplied workbook, run `python build.py --template "path/to/template.xlsx"`. Install `build/DuelShippingForms-Taiwan.apk`. On launch it saves the included template to the app's private storage so subsequent public updates can keep using it. The public release script publishes the APK with the clean default layout.
 
-`TaiwanForm.java` contains the Taiwan workbook identification, cell mapping and export rules. The activity handles Android file selection and update prompts. Register a separate form and editor when adding a different layout. The repository and APK contain no sample workbook.
+`TaiwanForm.java` contains the Taiwan workbook identification, cell mapping and export rules. The activity handles Android file selection and update prompts. Register a separate form and editor when adding a different layout. The public default contains the invoice layout with blank company and contact fields.

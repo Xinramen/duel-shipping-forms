@@ -57,6 +57,7 @@ def main():
             "--min-api", 26, "--lib", ANDROID, "--output", t, t / "classes.jar")
         with zipfile.ZipFile(t / "unsigned.apk", "a") as z:
             z.write(t / "classes.dex", "classes.dex", compress_type=zipfile.ZIP_DEFLATED)
+            z.write(ROOT / "assets" / "default-taiwan.xlsx", "assets/default-taiwan.xlsx")
             if template:
                 z.write(template, "assets/taiwan.xlsx", compress_type=zipfile.ZIP_STORED)
         run(binary(TOOLS, "zipalign"), "-f", "4", t / "unsigned.apk", t / "aligned.apk")
