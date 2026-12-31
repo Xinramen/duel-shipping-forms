@@ -6,7 +6,7 @@ Edit the six-line notify-party block and the positive whole quantity. Each unit 
 
 ## Releases
 
-Increase `version.txt` on `main` (for example, 1.0.0 to 1.0.1), commit the changes, then run `./publish.ps1` on the signing computer with Git and GitHub CLI installed and authenticated. The script signs the APK locally, pushes the source, and publishes the APK as a stable GitHub Release tagged with the version. The app checks the latest stable release on launch and from **Check for updates**. Accept the prompt to download the APK, then open it and confirm the Android update.
+Increase `version.txt` on `main` (for example, 1.0.0 to 1.0.1), commit the changes, then run `./publish.ps1` on the signing computer with Git and GitHub CLI installed and authenticated. The script signs the APK locally, pushes the source, and publishes the APK as a stable GitHub Release tagged with the version. The app checks the latest stable release on launch and from **Check for updates**. Tap Update. The app downloads the release into an Android installer session, verifies its GitHub SHA-256 digest, and requests installation. Android may ask you to allow installations from this app or confirm the update. Versions through 1.0.3 use the earlier browser download flow for their last update.
 
 ## Local build
 

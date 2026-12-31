@@ -28,6 +28,8 @@ public class EditorActivity extends Activity {
     private TaiwanForm form;
     private AtomicFile original;
     private boolean checking, showCheckResult;
+    private String pendingTag, pendingDigest;
+    private static final int INSTALL_PERMISSION=3;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -86,16 +88,20 @@ public class EditorActivity extends Activity {
             }
         } catch (Exception e) { status.setText("Unable to load the Taiwan layout."); }
         if (state != null && form != null) {
+            pendingTag=state.getString("pendingTag");
+            pendingDigest=state.getString("pendingDigest");
             notify.setText(state.getString("party",notify.getText().toString()));
             quantity.setText(state.getString("qty",quantity.getText().toString()));
         }
         refresh();
         page.setFocusableInTouchMode(true); page.requestFocus();
-        checkUpdate(false);
+        if(pendingTag==null) checkUpdate(false);
     }
     @Override public void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out); out.putString("party",notify.getText().toString());
         out.putString("qty",quantity.getText().toString());
+        out.putString("pendingTag",pendingTag);
+        out.putString("pendingDigest",pendingDigest);
     }
     private int dp(int n) { return Math.round(getResources().getDisplayMetrics().density*n); }
     private GradientDrawable box(int color) {
@@ -156,6 +162,14 @@ public class EditorActivity extends Activity {
     }
     @Override public void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
+        if(request==INSTALL_PERMISSION) {
+            if(pendingTag!=null && getPackageManager().canRequestPackageInstalls()) installPending();
+            else {
+                pendingTag=null; pendingDigest=null;
+                updateMessage("Update paused. Allow this app to install updates, then check again.");
+            }
+            return;
+        }
         if(result!=RESULT_OK || data==null || data.getData()==null) return;
         Uri uri=data.getData();
         try {
@@ -189,6 +203,7 @@ public class EditorActivity extends Activity {
         return 0;
     }
     private void checkUpdate(boolean manual) {
+        if(AppUpdate.active() || pendingTag!=null) return;
         if(manual) {
             showCheckResult=true;
             updateStatus.setText("Checking GitHub for updates…");
@@ -196,7 +211,7 @@ public class EditorActivity extends Activity {
         if(checking) return;
         checking=true;
         new Thread(() -> {
-            String tag=null, message;
+            String tag=null, digest=null, message;
             HttpURLConnection con=null;
             try {
                 con=(HttpURLConnection)new URL("https://api.github.com/repos/"+REPO+"/releases/latest").openConnection();
@@ -212,26 +227,44 @@ public class EditorActivity extends Activity {
                         "Installed v"+version()+" · Latest on GitHub "+candidate;
                     if(comparison>0) {
                         JSONArray assets=release.getJSONArray("assets");
-                        for(int i=0;i<assets.length();i++)
-                            if("DuelShippingForms.apk".equals(assets.getJSONObject(i).optString("name"))) tag=candidate;
+                        for(int i=0;i<assets.length();i++) {
+                            JSONObject asset=assets.getJSONObject(i);
+                            if("DuelShippingForms.apk".equals(asset.optString("name")) &&
+                                asset.optString("digest").matches("sha256:[0-9a-fA-F]{64}")) {
+                                tag=candidate; digest=asset.getString("digest"); break;
+                            }
+                        }
                         if(tag==null) message="A new version exists. Its APK is not available yet.";
                     }
                 }
             } catch(Exception e) { message="Couldn't check GitHub. Try again when connected."; }
             finally { if(con!=null) con.disconnect(); }
-            final String found=tag, msg=message;
+            final String found=tag, checksum=digest, msg=message;
             runOnUiThread(() -> {
                 checking=false; if(isFinishing()||isDestroyed()) return;
                 if(showCheckResult || found!=null) updateStatus.setText(msg);
                 showCheckResult=false;
                 if(found!=null) new AlertDialog.Builder(this).setTitle("Update to "+found+"?")
-                    .setMessage("Download the new APK from GitHub and open it to update this app.")
-                    .setNegativeButton("Later",null).setPositiveButton("Download APK",(d,w) -> {
-                        try { startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/"+REPO+
-                            "/releases/download/"+found+"/DuelShippingForms.apk"))); }
-                        catch(ActivityNotFoundException e) { toast("A browser is needed to download the APK."); }
+                    .setMessage("The app will download and install this release.")
+                    .setNegativeButton("Later",null).setPositiveButton("Update",(d,w) -> {
+                        pendingTag=found; pendingDigest=checksum;
+                        if(getPackageManager().canRequestPackageInstalls()) installPending();
+                        else try {
+                            startActivityForResult(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                Uri.parse("package:"+getPackageName())),INSTALL_PERMISSION);
+                        } catch(ActivityNotFoundException e) {
+                            pendingTag=null; pendingDigest=null;
+                            updateMessage("Allow this app to install updates in Android settings and check again.");
+                        }
                     }).show();
             });
         }).start();
     }
+    private void installPending() {
+        AppUpdate.install(this,"https://github.com/"+REPO+"/releases/download/"+pendingTag+"/DuelShippingForms.apk",pendingDigest);
+        pendingTag=null; pendingDigest=null;
+    }
+    void updateMessage(String message) { updateStatus.setText(message); }
+    @Override public void onResume() { super.onResume(); AppUpdate.attach(this); }
+    @Override public void onPause() { AppUpdate.detach(this); super.onPause(); }
 }
